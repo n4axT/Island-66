@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>نجاة الجزيرة</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="sun"></div><h1>نجاة الجزيرة</h1><p>ابنِ قاربك واهرب قبل أصدقائك</p></header>
+<main>
+<p id="msg" role="status">جارٍ الاتصال…</p>
+<section id="home" hidden>
+<label>اسمك<input id="name" maxlength="16" autocomplete="nickname"></label>
+<button id="create">إنشاء غرفة</button>
+<label>رمز الغرفة<input id="code" maxlength="5" dir="ltr" autocapitalize="characters"></label>
+<button id="join" class="alt">الانضمام إلى الغرفة</button>
+</section>
+<section id="lobby" hidden>
+<h2>رمز الغرفة <b id="roomCode" dir="ltr"></b></h2>
+<button id="share">مشاركة رابط الدعوة</button>
+<ul id="players"></ul>
+<p id="state"></p>
+<button id="lock" hidden></button>
+<button id="leave" class="alt">مغادرة الغرفة</button>
+</section>
+</main>
+<script type="module" src="app.js"></script>
+</body></html>
