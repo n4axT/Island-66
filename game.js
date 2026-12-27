@@ -26,7 +26,7 @@ function setup(){
   box=document.createElement('div');
   box.innerHTML='<div class="hud"></div><div class="chips"></div><div class="map"><svg></svg><div class="zoom"><button>+</button><button>−</button></div></div><div class="sheet" hidden></div><button class="alt"></button>';
   document.getElementById('lobby').prepend(box);
-  const [hud,chips,map,sheet,done]=box.children; els={hud,chips,svg:map.firstChild,sheet,done};
+  const [hud,chips,map,sheet,done]=box.children; const info=document.createElement('p'); info.style.cssText='color:#fff;font-weight:800;margin:6px'; map.before(info); els={info,hud,chips,svg:map.firstChild,sheet,done};
   map.querySelectorAll('button').forEach((b,n)=>b.onclick=()=>{zoom=Math.min(1.8,Math.max(1,zoom+(n?-.4:.4)));draw();});
   els.svg.onclick=e=>{sel=e.target.closest('.plot')?.dataset.k||null;draw();};
 }
@@ -40,17 +40,24 @@ async function save(v){
   try{await ctx.fb.set(ctx.r(`rooms/${ctx.code}/game/${ctx.uid}`),v)}catch(e){ctx.say('تعذر تنفيذ الحركة: '+e.message)}
   busy=false; draw();
 }
+const PARTS={h:['الهيكل','w',20,'40 خشب + 20 ذهب'],s:['الشراع','c',20,'40 قماش + 20 ذهب'],m:['الدفة','i',40,'40 حديد + 40 ذهب']};
+const DICE=['الغابات تنتج','المزارع تنتج','المناجم تنتج','الأسواق تنتج','ذهب إضافي للجميع','كل الأراضي تنتج'];
 function draw(){
-  const {fb,r,room,code,uid}=ctx, round=room.round, me=room.game?.[uid];
-  if(!me) return void save({g:100,w:0,c:0,i:0,l0:1,l1:0,l2:0,l3:0,r:0,ready:0});
-  if(me.r<round-1) return void save({...me,r:me.r+1,w:me.w+me.l0*10,c:me.c+me.l1*10,i:me.i+me.l2*10,g:me.g+20+me.l3*20});
-  const ready=me.ready===round;
+  const {fb,r,room,code,uid}=ctx, turn=room.turn, me=room.game?.[uid];
+  if(!turn){ if(room.meta.host===uid) fb.set(r(`rooms/${code}/turn`),{n:1,who:uid,ts:0}).catch(e=>ctx.say(e.message)); return; }
+  if(!me) return void save({g:100,w:0,c:0,i:0,l0:1,l1:0,l2:0,l3:0,h:0,s:0,m:0,r:0});
+  const d=turn.ts%6;
+  if(turn.ts&&me.r<turn.n){
+    const x=a=>d===a?20:d===5?10:0;
+    return void save({...me,r:turn.n,w:me.w+me.l0*x(0),c:me.c+me.l1*x(1),i:me.i+me.l2*x(2),g:me.g+10+me.l3*x(3)*2+(d===4?30:0)});
+  }
+  const mine=turn.who===uid, can=mine&&turn.ts>0&&me.r===turn.n&&!room.winner;
   els.hud.innerHTML=['g','w','c','i'].map(k=>`<span><svg viewBox="-10 -10 20 20">${ICON[k]}</svg> ${Number(me[k])}</span>`).join('');
   els.chips.replaceChildren(...Object.entries(room.players).sort((a,b)=>a[1].seat-b[1].seat).map(([id,p])=>{
     const g=room.game?.[id], card=document.createElement('div'), n=document.createElement('b'), t=document.createElement('small');
     card.style.setProperty('--c',SEAT[p.seat]); if(!p.online) card.style.opacity=.45;
-    n.textContent=p.name+(g?.ready===round?' ✓':'');
-    t.textContent=g?`ذهب ${g.g} | مستويات ${g.l0+g.l1+g.l2+g.l3}`:'…';
+    n.textContent=p.name+(turn.who===id?' 🎲':'');
+    t.textContent=g?`ذهب ${g.g} | القارب ${g.h+g.s+g.m}/3`:'…';
     card.append(n,t); return card;
   }));
   const plots=Object.entries(P).map(([k,[name,,x,y]])=>{
@@ -64,23 +71,31 @@ function draw(){
   const coast=(c,sw)=>all.map(([x,y])=>`<polygon points="${HEX}" transform="translate(${x} ${y})" fill="${c}" stroke="${c}" stroke-width="${sw}" stroke-linejoin="round"/>`).join('');
   els.svg.innerHTML=`<g class="wave" fill="none" stroke="#7fc3ea" stroke-width="3">${[[20,60],[300,60],[10,370],[295,375]].map(([x,y])=>`<path d="M${x} ${y}q10-8 20 0t20 0"/>`).join('')}</g>
   ${coast('#8fd8ef',34)+coast('#fdf1c8',24)+coast('#e8b868',10)}${plots}
-  <g transform="translate(180 215)"><polygon points="${HEX}" fill="#2aa5c9" stroke="#fdf1c8" stroke-width="3"/><path d="M-30 4H30L18 20H-18Z" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="5 4"/><path d="M0 4V-30L22-4Z" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="5 4"/><text y="38" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">قاربك</text></g>`;
+  <g transform="translate(180 215)"><polygon points="${HEX}" fill="#2aa5c9" stroke="#fdf1c8" stroke-width="3"/><g class="plot" data-k="boat"><circle r="45" fill="transparent"/><path d="M-30 4H30L18 20H-18Z" fill="${me.h?'#8a5a33':'none'}" stroke="#fff" stroke-width="3"/><path d="M0 4V-30L22-4Z" fill="${me.s?'#fff':'none'}" stroke="#fff" stroke-width="3"/><path d="M-32 12l-10 12" stroke="${me.m?'#ffc933':'#ffffff66'}" stroke-width="6"/></g><text y="38" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">قاربك</text></g>`;
   els.sheet.hidden=!sel;
-  if(sel){
-    const [name,res]=P[sel], lv=me[sel]||0;
-    els.sheet.innerHTML=`<p><b>${name}</b></p><p>${sel[0]==='x'?'تُفتح مع صناعة القارب والبطاقات.':`الإنتاج كل جولة: ${sel==='l3'?20+lv*20:lv*10} ${res}`}</p>`;
-    if(sel[0]!=='x'&&lv<3){
-      const b=document.createElement('button');
-      b.textContent=(lv?'طوّر':'اشترِ')+' بـ 40 ذهب';
-      b.disabled=me.g<40||ready||busy;
-      b.onclick=()=>{b.disabled=true;save({...me,g:me.g-40,[sel]:lv+1});};
-      els.sheet.append(b);
-    }
+  const button=(text,off,act)=>{const b=document.createElement('button');b.textContent=text;b.disabled=off||busy;b.onclick=()=>{b.disabled=true;act();};els.sheet.append(b);};
+  if(sel==='boat'){
+    els.sheet.innerHTML='<p><b>قاربك</b></p>';
+    for(const [k,[name,res,gold,cost]] of Object.entries(PARTS))
+      button(me[k]?`✓ ${name}`:`${name}: ${cost}`,!can||!!me[k]||me[res]<40||me.g<gold,()=>save({...me,[k]:1,[res]:me[res]-40,g:me.g-gold}));
+    if(me.h&&me.s&&me.m) button('اهرب من الجزيرة!',!!room.winner,()=>fb.set(r(`rooms/${code}/winner`),uid).catch(e=>ctx.say(e.message)));
+  }else if(sel){
+    const [name]=P[sel], lv=me[sel]||0;
+    els.sheet.innerHTML=`<p><b>${name}</b></p><p>${sel[0]==='x'?'تأتي مع البطاقات.':'المستوى الأعلى يضاعف إنتاجك.'}</p>`;
+    if(sel[0]!=='x'&&lv<3) button((lv?'طوّر':'اشترِ')+' بـ 40 ذهب',!can||me.g<40,()=>save({...me,g:me.g-40,[sel]:lv+1}));
   }
-  els.done.textContent=ready?'بانتظار بقية اللاعبين…':'أنهيت دوري';
-  els.done.disabled=ready;
-  els.done.onclick=()=>{els.done.disabled=true;save({...me,ready:round});};
-  const online=Object.keys(room.players).filter(id=>room.players[id].online);
-  if(room.meta.host===uid&&online.every(id=>room.game?.[id]?.ready===round))
-    fb.set(r(`rooms/${code}/round`),round+1).catch(()=>{});
+  const who=room.players[turn.who];
+  const won=room.winner&&room.players[room.winner]?.name;
+  els.info.textContent=won?`🏆 ${won} هرب من الجزيرة وفاز!`:turn.ts?`النرد ${d+1}: ${DICE[d]}`:`دور ${who?.name??'…'}`;
+  const skip=!mine&&!who?.online;
+  els.done.textContent=room.winner?'انتهت المباراة':skip?'تخطَّ اللاعب المنقطع':!mine?`انتظر دور ${who?.name??''}`:turn.ts?'إنهاء دوري':'ارمِ النرد';
+  els.done.disabled=!!room.winner||(!mine&&!skip)||(mine&&turn.ts>0&&me.r!==turn.n);
+  els.done.onclick=()=>{
+    els.done.disabled=true;
+    const ref=r(`rooms/${code}/turn`), fail=e=>ctx.say('تعذر تنفيذ الحركة: '+e.message);
+    if(mine&&!turn.ts) return fb.runTransaction(ref,t=>t&&{...t,ts:fb.serverTimestamp()},{applyLocally:false}).catch(fail);
+    const ids=Object.keys(room.players).sort((a,b)=>room.players[a].seat-room.players[b].seat), at=ids.indexOf(turn.who);
+    const next=skip?uid:ids.map((_,k)=>ids[(at+1+k)%ids.length]).find(id=>room.players[id].online);
+    fb.set(ref,{n:turn.n+1,who:next,ts:0}).catch(fail);
+  };
 }
