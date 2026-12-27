@@ -1,8 +1,11 @@
-const P={l0:['الغابة','خشب',105,125],l1:['المزرعة','قماش',255,125],l2:['المنجم','حديد',85,235],l3:['السوق','ذهب',275,235],x4:['ورشة النجارة','',120,345],x5:['برج المراقبة','',245,345]};
+const P={l0:['الغابة','خشب',128,125],l1:['المزرعة','قماش',232,125],l2:['المنجم','حديد',284,215],l3:['السوق','ذهب',232,305],x4:['الورشة','',128,305],x5:['برج المراقبة','',76,215]};
+const FILL={l0:'#1f9a4c',l1:'#e8b120',l2:'#98a2a6',l3:'#e2702f',x4:'#b98a5e',x5:'#7f93b5'};
+const SEAT=['#e0742f','#d63b3b','#3d3d46','#2766d6','#8b4fc2','#15967f','#d44f93','#8a6a2f'];
+const HEX='0,-59 51,-29.5 51,29.5 0,59 -51,29.5 -51,-29.5';
 const ICON={g:'<circle r="8" fill="#ffc933" stroke="#a86f00" stroke-width="2"/>',w:'<rect x="-9" y="-5" width="18" height="10" rx="5" fill="#8a5a33"/><circle cx="6" r="4" fill="#e0b07a"/>',c:'<path d="M-8-7Q0-3 8-7V7Q0 3-8 7Z" fill="#e8e0ff" stroke="#7a63c7"/>',i:'<path d="M-9 6L-5-6H5L9 6Z" fill="#aab6c4" stroke="#4a5868" stroke-width="2"/>'};
 const CSS=`body.playing{padding-inline:6px}body.playing header,body.playing #lobby>h2,body.playing #share,body.playing #players,body.playing #state{display:none}
-body.playing main{padding:6px;background:#08384a;margin-top:6px}.hud{display:flex;gap:5px;margin-bottom:6px}.hud span{flex:1;background:#ffe9b8;border-radius:12px;font-weight:800;padding:4px;color:#08384a}.hud svg{width:20px;height:20px;vertical-align:middle}
-.chips{color:#fff;font-size:.85rem;margin:4px}.map{position:relative;border-radius:20px;overflow:hidden}.map>svg{display:block;width:100%;height:auto;max-height:64vh;background:#1597b8;transition:.3s}
+body.playing main{padding:6px;background:#0b69a6;margin-top:6px}.hud{display:flex;gap:5px;margin-bottom:6px}.hud span{flex:1;background:#ffe9b8;border-radius:12px;font-weight:800;padding:4px;color:#08384a}.hud svg{width:20px;height:20px;vertical-align:middle}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0}.chips div{background:#0a4a7a;border-radius:10px;overflow:hidden;color:#fff}.chips b{display:block;background:var(--c);font-size:.85rem;white-space:nowrap;overflow:hidden}.chips small{display:block;font-size:.68rem;padding:3px}.map{position:relative;border-radius:20px;overflow:hidden}.map>svg{display:block;width:100%;height:auto;max-height:64vh;background:#0b69a6;transition:.3s}
 .zoom{position:absolute;top:8px;left:8px;width:44px}.zoom button{padding:6px}.wave{animation:w 4s ease-in-out infinite alternate}@keyframes w{to{transform:translateX(14px)}}
 .pop{animation:p .7s;transform-box:fill-box;transform-origin:bottom}@keyframes p{0%{transform:scale(.2)}70%{transform:scale(1.2)}}.plot{cursor:pointer}
 .sheet{background:#ffe9b8;border-radius:16px;padding:10px;margin-top:6px}.sheet p{margin:4px}@media(prefers-reduced-motion:reduce){.wave,.pop{animation:none}}`;
@@ -43,18 +46,25 @@ function draw(){
   if(me.r<round-1) return void save({...me,r:me.r+1,w:me.w+me.l0*10,c:me.c+me.l1*10,i:me.i+me.l2*10,g:me.g+20+me.l3*20});
   const ready=me.ready===round;
   els.hud.innerHTML=['g','w','c','i'].map(k=>`<span><svg viewBox="-10 -10 20 20">${ICON[k]}</svg> ${Number(me[k])}</span>`).join('');
-  els.chips.textContent=`الجولة ${round}: `+Object.entries(room.players).map(([id,p])=>p.name+(room.game?.[id]?.ready===round?' ✓':'')+(p.online?'':' (منقطع)')).join('، ');
+  els.chips.replaceChildren(...Object.entries(room.players).sort((a,b)=>a[1].seat-b[1].seat).map(([id,p])=>{
+    const g=room.game?.[id], card=document.createElement('div'), n=document.createElement('b'), t=document.createElement('small');
+    card.style.setProperty('--c',SEAT[p.seat]); if(!p.online) card.style.opacity=.45;
+    n.textContent=p.name+(g?.ready===round?' ✓':'');
+    t.textContent=g?`ذهب ${g.g} | مستويات ${g.l0+g.l1+g.l2+g.l3}`:'…';
+    card.append(n,t); return card;
+  }));
   const plots=Object.entries(P).map(([k,[name,,x,y]])=>{
     const lv=me[k]||0, locked=k[0]==='x', grew=last[k]!==undefined&&lv>last[k]; last[k]=lv;
-    return `<g class="plot" data-k="${k}" transform="translate(${x} ${y})"><path d="M-52 4L0-24L52 4L0 34Z" fill="${lv?'#8fd36b':'#d8b77e'}" stroke="${sel===k?'#fff':'#5d8f45'}" stroke-width="${sel===k?4:2}"/><path d="M-52 4L0 34L52 4V10L0 40L-52 10Z" fill="#8a6a45"/>
-    <g class="${grew?'pop':''}" opacity="${locked?.6:1}">${locked?ART[k]():lv?ART[k](lv):'<path d="M0 10V-18" stroke="#7a4b2a" stroke-width="4"/><path d="M0-18h22l-6 7 6 7H0Z" fill="#ff6f59"/>'}</g>
-    <text y="48" text-anchor="middle" font-size="12" font-weight="800" fill="#08384a" stroke="#fff" stroke-width="3" paint-order="stroke">${name}${locked?' (قريباً)':lv?' '+'★'.repeat(lv):''}</text></g>`;}).join('');
-  const w=360/zoom,h=430/zoom;
-  els.svg.setAttribute('viewBox',`${(360-w)/2} ${(430-h)/2} ${w} ${h}`);
-  els.svg.innerHTML=`<g class="wave" fill="none" stroke="#9be7ee" stroke-width="3" opacity=".7">${[[20,30],[290,45],[5,385],[300,400],[150,18]].map(([x,y])=>`<path d="M${x} ${y}q10-8 20 0t20 0"/>`).join('')}</g>
-  <path d="M180 38C300 30 352 120 344 220S320 410 185 415S14 340 16 225S60 46 180 38Z" fill="#f6d98f" stroke="#bff0ee" stroke-width="10"/>
-  <path d="M180 62C280 55 326 135 320 222S295 385 185 392S40 325 40 228S85 68 180 62Z" fill="#6dbf57"/>
-  ${palm(45,110)+palm(318,130)+palm(52,370)+palm(312,360)}<g fill="#8d9aa0"><ellipse cx="180" cy="232" rx="14" ry="9"/><ellipse cx="193" cy="238" rx="8" ry="6"/></g>${plots}`;
+    return `<g class="plot" data-k="${k}" transform="translate(${x} ${y})"><polygon points="${HEX}" fill="${locked||lv?FILL[k]:'#d9c38f'}" stroke="${sel===k?'#fff':'#00000040'}" stroke-width="${sel===k?5:3}"/>
+    <polygon points="${HEX}" transform="scale(.87)" fill="none" stroke="#fff6" stroke-width="2"/>
+    <g transform="translate(0 -6) scale(.8)"><g class="${grew?'pop':''}" opacity="${locked?.65:1}">${locked?ART[k]():lv?ART[k](lv):'<path d="M0 10V-22" stroke="#7a4b2a" stroke-width="5"/><path d="M0-22h26l-7 8 7 8H0Z" fill="'+FILL[k]+'"/>'}</g></g>
+    <rect x="-36" y="20" width="72" height="28" rx="7" fill="#fbf6e9"/><text y="32" text-anchor="middle" font-size="11" font-weight="800" fill="#173a2a">${name}</text><text y="44" text-anchor="middle" font-size="11" fill="${lv?'#c4302b':'#666'}">${locked?'قريباً':lv?'●'.repeat(lv):'للبيع'}</text></g>`;}).join('');
+  const w=360/zoom,h=370/zoom, all=[...Object.values(P).map(p=>[p[2],p[3]]),[180,215]];
+  els.svg.setAttribute('viewBox',`${(360-w)/2} ${30+(370-h)/2} ${w} ${h}`);
+  const coast=(c,sw)=>all.map(([x,y])=>`<polygon points="${HEX}" transform="translate(${x} ${y})" fill="${c}" stroke="${c}" stroke-width="${sw}" stroke-linejoin="round"/>`).join('');
+  els.svg.innerHTML=`<g class="wave" fill="none" stroke="#7fc3ea" stroke-width="3">${[[20,60],[300,60],[10,370],[295,375]].map(([x,y])=>`<path d="M${x} ${y}q10-8 20 0t20 0"/>`).join('')}</g>
+  ${coast('#8fd8ef',34)+coast('#fdf1c8',24)+coast('#e8b868',10)}${plots}
+  <g transform="translate(180 215)"><polygon points="${HEX}" fill="#2aa5c9" stroke="#fdf1c8" stroke-width="3"/><path d="M-30 4H30L18 20H-18Z" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="5 4"/><path d="M0 4V-30L22-4Z" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="5 4"/><text y="38" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">قاربك</text></g>`;
   els.sheet.hidden=!sel;
   if(sel){
     const [name,res]=P[sel], lv=me[sel]||0;
