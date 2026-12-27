@@ -1,4 +1,5 @@
 import {firebaseConfig} from './config.js';
+import {game} from './game.js';
 const V='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
 const $=id=>document.getElementById(id);
 const say=t=>$('msg').textContent=t;
@@ -73,8 +74,9 @@ function render(){
     li.className=p.online?'':'off'; return li;
   }));
   $('state').textContent=`${list.length} من 8 لاعبين. `+(status==='lobby'?'الغرفة مفتوحة.':'الغرفة مقفلة.');
-  $('lock').hidden=host!==uid;
-  $('lock').textContent=status==='lobby'?'قفل الغرفة':'فتح الغرفة';
+  $('lock').hidden=host!==uid||!!room.round;
+  $('lock').textContent='ابدأ المباراة';
+  game({fb,r,room,code,uid,say});
   // انتقال القيادة إذا انقطع القائد
   const next=list.find(([,p])=>p.online);
   if(!room.players[host]?.online&&next?.[0]===uid)
@@ -96,7 +98,11 @@ const on=(id,f)=>$(id).onclick=async e=>{
 on('create',createRoom);
 on('join',()=>{const c=$('code').value.trim().toUpperCase();
   if(!/^[A-Z0-9]{5}$/.test(c)) throw new Error('الرمز مكوّن من 5 خانات'); return join(c);});
-on('lock',()=>fb.set(r(`rooms/${code}/meta/status`),room.meta.status==='lobby'?'playing':'lobby'));
+on('lock',async()=>{
+  if(Object.keys(room.players).length<2) throw new Error('تحتاج لاعبين على الأقل');
+  await fb.set(r(`rooms/${code}/meta/status`),'playing');
+  await fb.set(r(`rooms/${code}/round`),1);
+});
 on('leave',leave);
 on('share',async()=>{
   if(navigator.share) return navigator.share({title:'نجاة الجزيرة',url:location.href});
